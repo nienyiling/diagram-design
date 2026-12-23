@@ -23,6 +23,7 @@
   var GEN = window.DDGen;
 
   var STORE_KEY = 'gongwu-diagram-forms-v1';
+  var WIPED_KEY = 'gongwu-diagram-wiped';
   var UNDO_MAX = 30;
 
   var el = {};
@@ -165,6 +166,42 @@
       });
       store[gen.id] = st;
     });
+  }
+
+  /**
+   * 共用電腦用完的那一顆：每一種圖、畫板、復原紀錄、標題全部不留，下一個人打開只看得到範例。
+   * 家系圖填的是個案資料，只清目前這張不夠——同一個人可能搬過畫板、也畫過別的圖。
+   * 清完重新整理：記憶體裡的復原堆疊、藏起來的表單、縮圖一次歸零，不必逐個去清。
+   */
+  function wipe() {
+    if (!window.confirm('要清除這台電腦上的內容嗎？\n\n' +
+      '十種圖和畫板填過的內容、復原紀錄都會清掉，不能復原。\n' +
+      '想留的話先按「取消」，再按「存出設定檔」。\n\n' +
+      '這個網站如果還開著別的分頁，請一起關掉。')) return;
+    if (saveTimer) clearTimeout(saveTimer);   /* 還沒寫進去的那一筆會在清完之後又寫回來 */
+    try {
+      window.localStorage.removeItem(STORE_KEY);
+      window.DDCanvas.forget();
+    } catch (e) {
+      window.alert('這個瀏覽器不讓網站清除內容（' + e.message + '）。請改用瀏覽器的「清除瀏覽資料」。');
+      return;
+    }
+    /* 瀏覽器重新整理時會把輸入框的字填回來 */
+    Array.prototype.forEach.call(document.querySelectorAll('input[type=text], textarea'),
+      function (n) { n.value = ''; });
+    try { window.sessionStorage.setItem(WIPED_KEY, '1'); } catch (e) { /* 只是少一句提示 */ }
+    window.location.reload();
+  }
+
+  function initWipe() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wipe]'),
+      function (b) { b.addEventListener('click', wipe); });
+    try {
+      if (!window.sessionStorage.getItem(WIPED_KEY)) return;
+      window.sessionStorage.removeItem(WIPED_KEY);
+    } catch (e) { return; }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wiped]'),
+      function (n) { show(n, '已清除。現在看到的是範例，不是你填的內容。'); });
   }
 
   /** 動結構之前先拍一張，刪錯一列按「復原」就回來。 */
@@ -670,6 +707,7 @@
       .forEach(function (id) { el[id] = $(id); });
 
     restore();
+    initWipe();
 
     el.makeAddBtn.addEventListener('click', function () {
       snapshot();

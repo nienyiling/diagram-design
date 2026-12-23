@@ -131,6 +131,7 @@
 |---|---|
 | 刪錯一列 | 按「復原」就回來（記 30 步）。刪除、清空、貼上、載入設定檔都進得了復原 |
 | 關掉分頁 | 填的內容留在這台電腦的瀏覽器裡（localStorage，純本機、不上傳），再開還在 |
+| 共用的電腦 | 用完按「清除這台電腦上的內容」：十種圖、畫板、復原紀錄一次清光，按之前會先問 |
 | 下個月要再送一次 | 「存出設定檔」存的是你填的內容（一個小小的 .json），載入就接著改，也能傳給同事 |
 | 內容已經在 Excel 裡 | 選一塊複製，貼進「從 Excel 貼一整塊」——一行一列、一個 Tab 一欄，可取代或接在後面 |
 
@@ -295,7 +296,7 @@ vendor/upstream/         上游範例圖的原樣副本＋LICENSE＋SOURCE.json�
 
 | 指令 | 內容 |
 |---|---|
-| `npm test` | 全部：`core.unit`（168）＋`gen.unit`（135）＋`board.unit`（38）＋`data`（25）＋`e2e`（129），約 4 分鐘 |
+| `npm test` | 全部：`core.unit`（168）＋`gen.unit`（135）＋`board.unit`（38）＋`data`（25）＋`e2e`（130），約 4 分鐘 |
 | `npm run test:unit` | 純函式＋資料一致性，約 3 秒 |
 | `npm run test:e2e` | 真的開 Chromium 點按鈕、真的下載檔案 |
 | `npm run build` | 重新產生 `data/diagrams.json` |

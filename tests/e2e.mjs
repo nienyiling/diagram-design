@@ -870,6 +870,50 @@ await t('填的內容留在這台電腦裡，重新整理還在（純本機，�
   await page.waitForTimeout(600);
 });
 
+await t('「清除這台電腦上的內容」：取消就不動；確定後每一種圖、畫板、標題都不留', async () => {
+  const NAME = '甲虛構';
+  await page.goto(server.url + '#/make/gantt', { waitUntil: 'networkidle' });
+  await page.locator('#f_gantt_0_name').fill(NAME + '甘特');
+  await page.goto(server.url + '#/board', { waitUntil: 'networkidle' });
+  await page.locator('#bdTools button').nth(1).click();
+  await page.locator('#bdText').fill(NAME + '畫板');
+  await page.goto(server.url + '#/make/genogram', { waitUntil: 'networkidle' });
+  await page.locator('#stage svg').waitFor({ timeout: 5000 });
+  await page.locator('#edTitleIn').fill(NAME + '家系圖');
+  await page.locator('#makeCard details.paste summary').click();
+  await page.locator('#makePasteBox').fill(NAME + '貼上');
+  await page.locator('#f_genogram_0_name').fill(NAME);
+  await page.waitForTimeout(700);
+  const saved = () => page.evaluate(() => JSON.stringify(window.localStorage));
+  const btn = page.locator('#makeCard [data-wipe]');
+  assert.ok(await btn.isVisible());
+
+  page.once('dialog', (d) => d.dismiss());
+  await btn.click();
+  assert.ok((await saved()).includes(NAME), '按取消卻清掉了');
+  assert.equal(await page.locator('#f_genogram_0_name').inputValue(), NAME);
+
+  /* 剛打完字馬上按：還沒寫進去的那一筆不能在清完之後又寫回來 */
+  await page.locator('#f_genogram_0_name').fill(NAME + '二');
+  let asked = '';
+  page.once('dialog', (d) => { asked = d.message(); d.accept(); });
+  await Promise.all([page.waitForEvent('load'), btn.click()]);
+  await page.locator('#stage svg').waitFor({ timeout: 5000 });
+  await page.waitForTimeout(700);
+  assert.ok(asked.includes('不能復原') && asked.includes('存出設定檔'), asked);
+  assert.ok(!(await saved()).includes(NAME), '清完還留著');
+  assert.ok(await page.locator('#makeCard [data-wiped]').isVisible(), '清完沒有講一聲');
+  const left = () => page.evaluate((n) => document.body.textContent.includes(n) ||
+    [...document.querySelectorAll('input,textarea')].some((i) => i.type !== 'file' && i.value.includes(n)), NAME);
+  assert.equal(await left(), false, '畫面上還看得到');
+  assert.equal(await page.locator('#makeUndoBtn').isDisabled(), true, '還能復原');
+  for (const h of ['#/make/gantt', '#/board']) {
+    await page.goto(server.url + h, { waitUntil: 'networkidle' });
+    assert.equal(await left(), false, h + ' 還看得到');
+  }
+  assert.ok(await page.locator('#bdCard [data-wipe]').isVisible(), '畫板沒有清除按鈕');
+});
+
 await t('從 Excel 貼一整塊：一行一列、一個 Tab 一欄', async () => {
   await page.goto(server.url + '#/make/gantt', { waitUntil: 'networkidle' });
   await page.locator('#stage svg').waitFor({ timeout: 5000 });

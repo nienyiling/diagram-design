@@ -85,6 +85,12 @@
     } catch (e) { /* 上一版寫的、或壞掉了：當作沒有 */ }
   }
 
+  /** 「清除這台電腦上的內容」用：連還沒寫進去的那一筆一起取消。 */
+  function forget() {
+    if (saveTimer) clearTimeout(saveTimer);
+    window.localStorage.removeItem(STORE_KEY);
+  }
+
   function snapshot() {
     undo.push(JSON.stringify(board));
     if (undo.length > UNDO_MAX) undo.shift();
@@ -607,7 +613,7 @@
 
   window.DDCanvas = {
     init: init, open: open, close: close, seed: seed, seedBoard: seedBoard,
-    setOrigin: setOrigin,
+    setOrigin: setOrigin, forget: forget,
     _board: function () { return board; },
     _select: function (id) { sel = id; paint(); },
     _paint: paint
