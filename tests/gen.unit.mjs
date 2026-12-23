@@ -1070,6 +1070,11 @@ const genoCx = (svg, name) => {
   while ((r = re.exec(before))) last = r;
   return +last[1];
 };
+/** 某個人的姓名畫在哪個 y：同一代的姓名在同一條水平線上。 */
+const genoCy = (svg, name) => {
+  const all = svg.slice(0, svg.indexOf('>' + name + '<')).match(/<text x="[\d.]+" y="([\d.]+)"/g);
+  return +/y="([\d.]+)"/.exec(all[all.length - 1])[1];
+};
 
 await t('家系圖：男是方形、女是圓形、性別不明是菱形', () => {
   assert.ok(/<rect[^>]*width="46"/.test(genoSvg([P('甲', { sex: 'm' })])), '男不是方形');
@@ -1371,6 +1376,84 @@ await t('家系圖：範例是一個看得懂的保護性個案（三代、有�
     .forEach((n) => assert.ok(text.includes(n), '範例裡少了「' + n + '」'));
   assert.ok(text.includes('分居 85'), '沒有標出分居');
   assert.ok(text.includes('衝突') && text.includes('斷絕往來'), '圖例少了情感關係');
+});
+
+await t('家系圖：再婚的繼父與生父跟母親同一排，子女在下一排', () => {
+  const svg = genoSvg([
+    P('祖父'), P('繼父', { father: '祖父' }), P('生父'), P('母', { sex: 'f' }),
+    P('案主', { father: '生父', mother: '母', index: true }),
+    { kind: 'union', a: '繼父', b: '母', union: 'married' },
+    { kind: 'union', a: '生父', b: '母', union: 'divorced' }
+  ]);
+  const y = (n) => genoCy(svg, n);
+  assert.equal(y('繼父'), y('母'), '繼父與母不同排');
+  assert.equal(y('生父'), y('母'), '生父與母不同排');
+  assert.ok(y('案主') > y('母'), '案主沒有排在父母下面');
+  assert.ok(y('祖父') < y('繼父'), '祖父沒有排在繼父上面');
+});
+
+await t('家系圖：世代往下推幾層都跟得上（孫輩也要一起往下移）', () => {
+  /* 由下往上的順序填配偶，舊寫法跑固定幾輪、又不重算子女，會停在半路 */
+  const svg = genoSvg([
+    P('曾祖'), P('祖', { father: '曾祖' }), P('祖母', { sex: 'f' }), P('外祖'),
+    P('母', { sex: 'f', father: '外祖', mother: '祖母' }), P('父'), P('案主', { father: '父', mother: '母' }),
+    { kind: 'union', a: '祖', b: '祖母', union: 'married' },
+    { kind: 'union', a: '外祖', b: '祖母', union: 'divorced' },
+    { kind: 'union', a: '父', b: '母', union: 'married' }
+  ]);
+  const y = (n) => genoCy(svg, n);
+  assert.equal(y('外祖'), y('祖母'));
+  assert.ok(y('母') > y('祖母'));
+  assert.equal(y('父'), y('母'));
+  assert.ok(y('案主') > y('父'));
+});
+
+await t('家系圖：把子女誤填成伴侶時不會無限往下推，並且講一聲', () => {
+  const out = geno.build([
+    P('母', { sex: 'f' }), P('子', { mother: '母' }),
+    { kind: 'union', a: '母', b: '子', union: 'married' }
+  ], {}, {});
+  assert.ok(out.warnings.some((w) => /世代/.test(w)), out.warnings.join('／'));
+  assert.equal(out.count, 3);
+});
+
+await t('甘特圖：迄日看不懂時要講，不能默默畫成一天', () => {
+  ['114/13/5', '四月底', '114/4/31'].forEach((end) => {
+    const out = gantt.build([{ name: '訪談', start: '114/4/1', end }], {}, {});
+    assert.equal(out.count, 1);
+    assert.equal(out.warnings.length, 1, end);
+    assert.ok(out.warnings[0].includes('訪談') && out.warnings[0].includes(end), out.warnings[0]);
+  });
+});
+
+await t('甘特圖：漏了年份（3/5）要講，不能當成民國 3 年', () => {
+  const s0 = gantt.build([{ name: '甲', start: '3/5', end: '114/3/20' }, { name: '乙', start: '114/3/1' }], {}, {});
+  assert.equal(s0.count, 1);
+  assert.ok(s0.warnings.some((w) => /年份/.test(w) && w.includes('甲') && w.includes('3/5')), s0.warnings.join('／'));
+  const e0 = gantt.build([{ name: '甲', start: '114/3/5', end: '３／２０' }], {}, {});
+  assert.equal(e0.count, 1);
+  assert.ok(e0.warnings.some((w) => /年份/.test(w)), e0.warnings.join('／'));
+});
+
+await t('甘特圖：迄日只寫到月就用那個月的最後一天', () => {
+  assert.ok(words(gantt.build([{ name: '甲', start: '114/3', end: '114/4' }], {}, {}).svg).includes('3月1日–4月30日'));
+  assert.ok(words(gantt.build([{ name: '甲', start: '113/1/5', end: '113年2月' }], {}, {}).svg).includes('2月29日'));
+});
+
+await t('關係圖：線從別的方塊背後穿過時要警告，並指出是哪一個', () => {
+  const out = rel.build([B('甲'), B('乙'), B('丙'), L('甲', '丙')], {}, {});
+  assert.equal(out.warnings.length, 1, out.warnings.join('／'));
+  ['甲', '乙', '丙', '畫板'].forEach((w) => assert.ok(out.warnings[0].includes(w), out.warnings[0]));
+  /* 上下隔一列也一樣 */
+  const v = rel.build([B('甲'), B('乙'), B('丙'), L('甲', '丙')], { cols: '1' }, {});
+  assert.equal(v.warnings.length, 1, v.warnings.join('／'));
+  const h = rel.build([B('甲'), B('乙'), B('丙'), L('丙', '甲')], { cols: '1', dir: 'right' }, {});
+  assert.equal(h.warnings.length, 1, h.warnings.join('／'));
+});
+
+await t('關係圖：沒有穿過別人的線不囉嗦', () => {
+  assert.deepEqual(rel.build([B('甲'), B('乙'), B('丙'), L('甲', '乙'), L('乙', '丙')], {}, {}).warnings, []);
+  assert.deepEqual(rel.build(rel.example, {}, {}).warnings, []);
 });
 
 s.finish();

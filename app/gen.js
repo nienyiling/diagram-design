@@ -104,10 +104,14 @@
      114/3/5、114.3.5、1140305、114年3月5日、2025-03-05、20250305 都要收。
      年份 ≤ 200 當民國、7 碼當民國、8 碼當西元——這是工具箱一路以來的慣例。 */
 
-  function parseTwDate(input) {
-    var s = String(input == null ? '' : input).trim()
-      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); })
+  function normDate(input) {
+    return String(input == null ? '' : input).trim()
+      .replace(/[０-９／．－]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); })
       .replace(/^民國/, '').replace(/\s/g, '');
+  }
+
+  function parseTwDate(input) {
+    var s = normDate(input);
     if (!s) return null;
     var y, m, d, mm;
     if ((mm = s.match(/^(\d{1,4})[年./-](\d{1,2})[月./-](\d{1,2})日?$/))) {
@@ -255,6 +259,19 @@
 
   var GANTT = { nameW: 250, chartX: 276, chartR: 962, top: 74, rowH: 34, barH: 20 };
 
+  /** 甘特圖的一格日期：{dt} 或 {why}（看不懂的原因，直接接在「…」後面講給使用者聽）。 */
+  function ganttDate(raw, isEnd) {
+    var s = normDate(raw);
+    /* 3/5 在 parseTwDate 是「民國 3 年 5 月」，時間軸的沿革用得到；期程表幾乎一定是漏了年份 */
+    var md = s.match(/^(\d{1,2})[月./-]\d{1,2}日?$/);
+    if (md && +md[1] <= 12) return { why: '像是漏了年份。請連年份一起打，例如 114/3/5。' };
+    var dt = parseTwDate(raw);
+    if (!dt) return { why: '看不懂。可以打 114/3/5、114年3月5日 或 2025-03-05。' };
+    /* 迄日只寫到月，指的是做到那個月底 */
+    if (isEnd && !tlHasDay(raw)) dt = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0));
+    return { dt: dt };
+  }
+
   var ganttGen = {
     id: 'gantt',
     name: '甘特圖',
@@ -262,7 +279,8 @@
     sample: 'example-gantt',
     sampleTitle: '系統建置期程',
     help: [
-      '日期打民國年就好：114/3/5、114.3.5、114年3月5日、1140305 都認得，西元 2025-03-05 也可以。',
+      '日期打民國年就好：114/3/5、114.3.5、114年3月5日、1140305 都認得，西元 2025-03-05 也可以。年份不能省。',
+      '迄日只寫到月（114/4）就畫到那個月的最後一天。',
       '「階段」相同且連續的幾列會共用一個階段標示，留空就不標。',
       '勾「查核點」的那一列畫成菱形（起迄同一天的里程碑），不畫長條。'
     ],
@@ -291,12 +309,15 @@
         var name = String(row.name || '').trim();
         if (!name && !String(row.start || '').trim()) return;
         if (!name) { warnings.push('第 ' + (i + 1) + ' 列沒有填工作項目，跳過了。'); return; }
-        var s = parseTwDate(row.start);
-        var e = parseTwDate(row.end) || s;
+        var gs = ganttDate(row.start), s = gs.dt, e = s;
         if (!s) {
-          warnings.push('「' + name + '」的起日「' + (row.start || '空白') +
-            '」看不懂。可以打 114/3/5、114年3月5日 或 2025-03-05。');
+          warnings.push('「' + name + '」的起日「' + (row.start || '空白') + '」' + gs.why);
           return;
+        }
+        if (String(row.end || '').trim()) {
+          var ge = ganttDate(row.end, true);
+          if (ge.dt) e = ge.dt;
+          else warnings.push('「' + name + '」的迄日「' + row.end + '」' + ge.why + '現在先畫成一天。');
         }
         if (e < s) {
           warnings.push('「' + name + '」的迄日早於起日，已當成同一天處理。');
@@ -438,9 +459,7 @@
   /* 使用者打了「日」就要看到「日」。parseTwDate 把 114/3 補成 3 月 1 日，
      解完之後分不出「他只打到月」還是「他打了 1 號」，所以回頭看原字串。 */
   function tlHasDay(raw) {
-    var s = String(raw == null ? '' : raw).trim()
-      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); })
-      .replace(/^民國/, '').replace(/\s/g, '');
+    var s = normDate(raw);
     return /^\d{7,8}$/.test(s) || /^\d{1,4}[年./-]\d{1,2}[月./-]\d{1,2}日?$/.test(s);
   }
 
@@ -1847,20 +1866,27 @@
       /* ── 四、世代 ─────────────────────────────────────────────
          有父母的就是父母那一代 + 1；沒父母但有配偶的，跟著配偶走
          （嫁進來、娶進來的那一位，家系圖上要跟配偶同一排）。 */
-      people.forEach(function (p) {
-        var g = 0;
-        if (p.father >= 0) g = Math.max(g, people[p.father].gen + 1);
-        if (p.mother >= 0) g = Math.max(g, people[p.mother].gen + 1);
-        p.gen = g;
-        p.rooted = p.father >= 0 || p.mother >= 0;
-      });
-      for (var pass = 0; pass < 4; pass++) {
-        people.forEach(function (p) {
-          if (p.rooted) return;
-          p.spouses.forEach(function (s) {
-            if (people[s].gen > p.gen) p.gen = people[s].gen;
+      /* 配偶往下移一代，子女也要跟著往下移，所以兩件事放在同一個迴圈，算到不再變動為止。
+         分開算的話，再婚的案主會跟父母畫在同一排，看起來像祖父的小孩。 */
+      function settle(withSpouses) {
+        people.forEach(function (p) { p.gen = 0; });
+        for (var pass = 0; pass <= people.length; pass++) {
+          var moved = false;
+          people.forEach(function (p) {
+            var up = [p.father, p.mother].filter(function (k) { return k >= 0; });
+            var g = up.length || !withSpouses ? 0
+              : p.spouses.reduce(function (m, k) { return Math.max(m, people[k].gen); }, 0);
+            up.forEach(function (k) { g = Math.max(g, people[k].gen + 1); });
+            if (g > p.gen) { p.gen = g; moved = true; }
           });
-        });
+          if (!moved) return true;
+        }
+        return false;
+      }
+      if (!settle(true)) {
+        warnings.push('伴侶關係和父母關係互相矛盾（例如把子女填成伴侶），世代排不出來，' +
+          '先只照父母那兩欄排。請檢查伴侶關係有沒有選錯人。');
+        settle(false);
       }
       var maxGen = people.reduce(function (m, p) { return Math.max(m, p.gen); }, 0);
 
@@ -2677,6 +2703,13 @@
         var head = (l.arrow === 'one' || l.arrow === 'both') ? ' marker-end="url(#ddg-arrow)"' : '';
         var tail = l.arrow === 'both' ? ' marker-start="url(#ddg-arrow-back)"' : '';
         var pts = relRoute(a, b);
+        var hit = boxes.filter(function (c) { return c !== a && c !== b && relCrosses(pts, c); });
+        if (hit.length) {
+          warnings.push('「' + l.aName + '」到「' + l.bName + '」的線從' +
+            hit.map(function (c) { return '「' + c.text + '」'; }).join('') +
+            '背後穿過，看起來會像也連到它。可以換方塊的順序、勾「另起一列」，' +
+            '或按下面的「把這張圖搬到畫板繼續改」自己把方塊拉開。');
+        }
         out.push('<polyline points="' + pts.map(function (p) {
           return r1(p[0]) + ',' + r1(p[1]);
         }).join(' ') + '" fill="none" stroke="' + C.muted + '" stroke-width="1.4"' +
@@ -2757,6 +2790,17 @@
     if (Math.abs(a.cx - b.cx) < 4) return [[a.cx, y1], [b.cx, y2]];
     var mid = (y1 + y2) / 2;
     return [[a.cx, y1], [a.cx, mid], [b.cx, mid], [b.cx, y2]];
+  }
+
+  /** 線有沒有從這個方塊穿過。線段都是水平或垂直的，比外接矩形就夠；貼著框邊走不算。 */
+  /* ponytail: 只警告不繞路；真的要自動繞開時，改用 board.js routeAround 那套挑巷道的做法 */
+  function relCrosses(pts, c) {
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p = pts[i], q = pts[i + 1];
+      if (Math.max(p[0], q[0]) > c.x + 2 && Math.min(p[0], q[0]) < c.x + c.w - 2 &&
+          Math.max(p[1], q[1]) > c.y + 2 && Math.min(p[1], q[1]) < c.y + c.h - 2) return true;
+    }
+    return false;
   }
 
   /** 線上的字放在最長那一段的中點——放在轉角會壓到轉折看不清楚。 */

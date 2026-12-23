@@ -1014,4 +1014,24 @@ await t('整條管線：抽出 → 收 CSS → 換字型，結果零外部網址
   assert.ok(svg.includes('Hi'));
 });
 
+await t('Word：雙向箭頭兩頭都要在，單向只有一頭，不加的都沒有', () => {
+  const xml = (attrs) => DD.svgToWordGroup('<svg viewBox="0 0 100 50"><rect x="0" y="0" width="9" height="9" fill="#ffffff"/>' +
+    '<line x1="10" y1="20" x2="90" y2="20" stroke="#4f5d75"' + attrs + '/></svg>', { scale: 1 });
+  const both = xml(' marker-start="url(#a)" marker-end="url(#b)"');
+  assert.ok(both.includes('<a:headEnd type="triangle"') && both.includes('<a:tailEnd type="triangle"'));
+  assert.ok(both.indexOf('<a:headEnd') < both.indexOf('<a:tailEnd'), 'OOXML 規定 headEnd 要在 tailEnd 前面');
+  const one = xml(' marker-end="url(#b)"');
+  assert.ok(!one.includes('headEnd') && one.includes('tailEnd'));
+  assert.ok(!/headEnd|tailEnd/.test(xml('')));
+});
+
+await t('scopeIds：同一頁有兩張圖時，箭頭要認得自己那一份', () => {
+  const src = '<svg><defs><marker id="arr"/><pattern id="dots"/></defs>' +
+    '<rect fill="url(#dots)"/><line marker-end="url(#arr)"/><use href="#arr"/><text>#arr url(#none)</text><a href="#other"/></svg>';
+  assert.equal(DD.scopeIds(src, 'x-'), '<svg><defs><marker id="x-arr"/><pattern id="x-dots"/></defs>' +
+    '<rect fill="url(#x-dots)"/><line marker-end="url(#x-arr)"/><use href="#x-arr"/><text>#arr url(#none)</text><a href="#other"/></svg>');
+  assert.equal(DD.scopeIds('<svg aria-labelledby="t d"><title id="t">x</title><desc id="d"/></svg>', 'x-'),
+    '<svg aria-labelledby="x-t x-d"><title id="x-t">x</title><desc id="x-d"/></svg>');
+});
+
 s.finish();

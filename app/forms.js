@@ -168,11 +168,14 @@
   }
 
   /** 動結構之前先拍一張，刪錯一列按「復原」就回來。 */
-  function snapshot() {
+  /** withTitle：這一步也會清掉標題（全部清空），復原時要一起救回來。 */
+  function snapshot(withTitle) {
     if (!cur) return;
     var st = stateFor(cur);
     if (!undo[cur.id]) undo[cur.id] = [];
-    undo[cur.id].push(JSON.stringify({ rows: st.rows, meta: st.meta }));
+    undo[cur.id].push(JSON.stringify({
+      rows: st.rows, meta: st.meta, title: withTitle === true ? el.edTitleIn.value : undefined
+    }));
     if (undo[cur.id].length > UNDO_MAX) undo[cur.id].shift();
   }
 
@@ -181,6 +184,7 @@
     if (!stack.length) return false;
     var prev = JSON.parse(stack.pop());
     store[cur.id] = { rows: prev.rows, meta: prev.meta };
+    if (prev.title && !el.edTitleIn.value) el.edTitleIn.value = prev.title;
     return true;
   }
 
@@ -682,12 +686,14 @@
     el.makeExampleBtn.addEventListener('click', function () {
       snapshot();
       store[cur.id] = defaultState(cur);
+      if (!el.edTitleIn.value) el.edTitleIn.value = cur.sampleTitle || cur.name;
       persist();
       buildForm();
       showTip('已放回範例。按「復原」可以回到剛才填的內容。');
     });
     el.makeClearBtn.addEventListener('click', function () {
-      snapshot();
+      snapshot(true);
+      el.edTitleIn.value = '';      /* 範例標題留著的話，會跟著下一張圖一起下載出去 */
       var gs = groupsOf(cur);
       stateFor(cur).rows = [blankRow(cur, gs ? gs[0].kinds[0] : '')];
       persist();
@@ -793,7 +799,9 @@
     show(el.makePasteErr, '');
     el.makePasteBox.value = '';
     if (!el.edTitleIn.value || el.edTitleIn.dataset.gen !== gen.id) {
-      el.edTitleIn.value = gen.sampleTitle || gen.name;
+      /* 範例標題只配範例內容。填過自己的內容再回來時留空，免得自己的圖掛著別人的標題 */
+      var isExample = JSON.stringify(stateFor(gen).rows) === JSON.stringify(defaultState(gen).rows);
+      el.edTitleIn.value = isExample ? (gen.sampleTitle || gen.name) : '';
       el.edEyebrow.value = gen.name;
       el.edTitleIn.dataset.gen = gen.id;
     }

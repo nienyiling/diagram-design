@@ -99,8 +99,12 @@
 
   /* ── 畫 ──────────────────────────────────────────────────────────── */
 
-  /** 畫板本身（含格線與選取框）畫在 #bdStage；匯出用的那份不含這些。 */
-  function paint() {
+  /**
+   * 畫板本身（含格線與選取框）畫在 #bdStage；匯出用的那份不含這些。
+   * keepPanel：正在右邊那一排的欄位裡打字時不要重建它，不然每打一個字游標就跳出去，
+   * 接著按倒退鍵還會變成刪掉整個形狀。
+   */
+  function paint(keepPanel) {
     el.bdStage.innerHTML = B.renderBoard(board, { grid: true, title: el.edTitleIn.value || '自己畫的圖' });
     var svg = el.bdStage.querySelector('svg');
     if (!svg) return;
@@ -119,7 +123,7 @@
       ? board.shapes.length + ' 個形狀、' + board.links.length + ' 條線。' +
         '拖方塊可以移動，拖角落的小方塊可以改大小。'
       : '畫板是空的。從上面挑一個形狀加進來。';
-    syncPanel();
+    if (keepPanel !== true) syncPanel();
     updateExport();
   }
 
@@ -288,7 +292,7 @@
       inp.value = l.label;
       inp.placeholder = '線上的字';
       inp.setAttribute('aria-label', '這條線上的字');
-      inp.addEventListener('input', function () { l.label = inp.value; persist(); paint(); });
+      inp.addEventListener('input', function () { l.label = inp.value; persist(); paint(true); });
       var dash = document.createElement('button');
       dash.type = 'button';
       dash.className = 'ficon';
