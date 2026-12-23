@@ -122,14 +122,13 @@
 **push 到 main 就上線。** 兩條路二選一，細節與後台設定見 `README.md` 的「部署」段：
 
 - **(a) Cloudflare 後台 Git 整合（現在用的是這條）**：輸出目錄 `dist`，不必弄 token，正式網址 `diagram-design.pages.dev`。
-  後台目前填的建置指令是 `mkdir -p dist && cp index.html _headers dist/ && cp -r app data dist/`（2026-12-23 查），
-  `README.md` 建議的是 `npm run dist`，多一道缺檔檢查；要不要換由使用者決定。
+  建置指令是 `npm run dist`（2026-12-24 從手寫的 `cp` 指令換過來），少檔案或範本資料壞掉時建置會失敗、線上維持舊版。
   這時 `.github/workflows/deploy.yml` 仍會跑測試，但**部署那幾步自己跳過**（`steps.creds.outputs.ok`）
   ——沒憑證時跳過而不是失敗，每次推 main 都亮紅叉的話久了就沒人看 Actions 了。
 - **(b) GitHub Actions 部署**：要 repo secret `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`
   （每個 repo 各自獨立）。**兩條路不要同時開**，會互相蓋掉部署。
-- 部署包由 `scripts/dist.mjs` 組（`npm run dist`），原意是 workflow 與 Cloudflare 後台**共用同一份清單**，
-  兩邊各寫一份的話遲早會一邊上線、另一邊少檔案（後台目前沒用它，見上）。
+- 部署包由 `scripts/dist.mjs` 組（`npm run dist`），workflow 與 Cloudflare 後台**共用同一份清單**，
+  兩邊各寫一份的話遲早會一邊上線、另一邊少檔案。
   **新增 `app/*.js` 時要同步加進 `REQUIRED`**，不然首頁看起來完全正常，
   使用者一點做圖入口才發現整支壞掉。
 - Pages 專案的 production branch 寫死 `main`，不要用 `default_branch`。
