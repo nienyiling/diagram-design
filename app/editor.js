@@ -20,7 +20,7 @@
   function $(id) { return document.getElementById(id); }
 
   function cacheEls() {
-    ['stage', 'edKind', 'edHeading', 'edUse', 'edEyebrow', 'edTitleIn', 'paletteSel', 'scaleSel',
+    ['stage', 'stageHead', 'edKind', 'edHeading', 'edUse', 'edEyebrow', 'edTitleIn', 'paletteSel', 'scaleSel',
       'fontSel', 'fitChk', 'zhChk', 'zhRow', 'zhNote', 'textList', 'textCount',
       'pasteBox', 'pasteBtn', 'pasteErr', 'copyPngBtn', 'saveProjBtn', 'loadProjInput', 'textCard',
       'dlPng', 'dlSvg', 'dlHtml', 'dlDocx', 'resetBtn', 'projBox', 'pickHint',
@@ -102,6 +102,8 @@
     var res = DD.resolveColors(state.paletteId, d.dark);
     var markup = res.to ? DD.applyPalette(d.svg, res.from, res.to) : d.svg;
     markup = DD.forceFontFamily(markup, DD.fontChoiceById(state.font).stack);
+    /* 首頁的縮圖還留在頁面裡（只是藏起來），id 不分開的話箭頭會抓到藏起來的那一個而消失 */
+    markup = DD.scopeIds(markup, 'ed-');
     state.colors = res.colors;
 
     el.stage.innerHTML = markup;
@@ -142,6 +144,19 @@
 
     bindStageClicks(units);
     highlight(state.selected);
+    renderHead();
+  }
+
+  /** 眉標與標題會畫進 PNG／SVG／HTML，所以預覽也要看得到。用匯出那支函式畫，長得才會一樣。 */
+  function renderHead() {
+    if (!state) return;
+    var w = (DD.parseViewBox(state.d.svg) || state.d).w;
+    var has = !!(el.edEyebrow.value.trim() || el.edTitleIn.value.trim());
+    el.stageHead.hidden = !has;
+    el.stageHead.innerHTML = !has ? '' : DD.composeExportSvg({
+      svg: '<svg viewBox="0 0 ' + w + ' 0"></svg>', credit: false,
+      eyebrow: el.edEyebrow.value, heading: el.edTitleIn.value, colors: state.colors
+    });
   }
 
   function safeLen(node) {
@@ -668,7 +683,7 @@
       buildTextList();
     });
     [el.edEyebrow, el.edTitleIn].forEach(function (input) {
-      input.addEventListener('input', function () { show(el.edOk, ''); });
+      input.addEventListener('input', function () { show(el.edOk, ''); renderHead(); });
     });
     el.dlPng.addEventListener('click', savePng);
     el.dlSvg.addEventListener('click', saveSvg);

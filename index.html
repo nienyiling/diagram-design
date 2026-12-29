@@ -241,6 +241,9 @@
   .badge.zh{background:var(--seal-wash); color:var(--seal); border-color:#ecd8d4; font-weight:700;}
 
   /* 編輯畫面 */
+  .stagehead{background:var(--surface-2); border:1px solid var(--line-soft); border-bottom:0; border-radius:8px 8px 0 0; padding:12px 12px 0; overflow:hidden;}
+  .stagehead svg{width:100%; height:auto; display:block;}
+  .stagehead:not([hidden]) + .stage{border-top:0; border-radius:0 0 8px 8px; padding-top:0;}
   .stage{background:var(--surface-2); border:1px solid var(--line-soft); border-radius:8px;
     padding:12px; overflow:auto;}
   .stage svg{width:100%; height:auto; display:block;}
@@ -434,6 +437,11 @@
       </div>
       <p class="hint">「存出設定檔」存的是你填的內容（一個小小的 .json），下次載入就接著改，
         也可以傳給同事接手。填的內容本來就會留在這台電腦的瀏覽器裡，關掉分頁再開還在。</p>
+      <div class="row">
+        <button type="button" data-wipe>清除這台電腦上的內容</button>
+      </div>
+      <p class="hint">共用的電腦，用完請按這一顆。「全部清空」只清目前這張圖，而且按「復原」還救得回來。</p>
+      <p class="okbox" data-wiped role="status" aria-live="polite"></p>
       <p class="hint" id="makeSampleWrap"><a href="#/" id="makeSample">看一張排好的範本</a>
         ——想知道「這種圖長什麼樣子」的時候看，不必照它填。</p>
       <div id="toBoardWrap" hidden>
@@ -511,6 +519,11 @@
       </div>
       <p class="hint">畫的東西會留在這台電腦的瀏覽器裡，關掉分頁再開還在。
         「存出設定檔」可以帶著走，也可以傳給同事接手。</p>
+      <div class="row">
+        <button type="button" data-wipe>清除這台電腦上的內容</button>
+      </div>
+      <p class="hint">共用的電腦，用完請按這一顆。「全部清空」只清畫板，而且按「復原」還救得回來。</p>
+      <p class="okbox" data-wiped role="status" aria-live="polite"></p>
     </div>
 
     <div class="card">
@@ -574,8 +587,9 @@
 
     <div class="card" id="stageCard">
       <h2>預覽</h2>
-      <p class="hint">左邊改一格，這裡就跟著變。這裡看到的就是下載到的。
+      <p class="hint">左邊改一格，這裡就跟著變。這裡看到的就是下載到的（標題會畫進 PNG、SVG、HTML 和複製的圖片，Word 檔只有圖）。不要標題就把標題欄清空。
         <span id="pickHint">點圖上的文字，左邊的欄位會跟著跳過去。</span></p>
+      <div class="stagehead" id="stageHead" hidden></div>
       <div class="stage" id="stage" role="img" aria-label="圖表預覽"></div>
       <p class="errbox" id="edErr" role="alert"></p>
     </div>

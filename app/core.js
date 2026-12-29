@@ -778,6 +778,22 @@
   }
 
   /**
+   * 把圖裡的 id（箭頭、網點、漸層…）與指向它們的 url(#…)、href="#…" 一起冠上前綴。
+   * 同一頁有兩張圖用同一個 id 時，瀏覽器抓第一個；那一個若在藏起來的首頁縮圖裡，
+   * 箭頭就整批不見，而且不會報錯。
+   */
+  function scopeIds(svg, prefix) {
+    var ids = {};
+    var s = String(svg);
+    s.replace(/\sid="([^"]+)"/g, function (_, id) { ids[id] = true; });
+    return s.replace(/(\sid="|url\(['"]?#|href="#)([^"')]+)/g, function (m, lead, id) {
+      return ids[id] ? lead + prefix + id : m;
+    }).replace(/(\saria-(?:labelledby|describedby)=")([^"]*)/g, function (_, lead, list) {
+      return lead + list.split(/\s+/).map(function (id) { return ids[id] ? prefix + id : id; }).join(' ');
+    });
+  }
+
+  /**
    * 把「眉標＋標題＋圖＋來源標註」組成一張可以直接下載、直接貼進 Word 的 SVG。
    * 原圖整個當成巢狀 <svg> 放進去，不動它一個字，這樣改壞的風險最低。
    * 巢狀的 <svg> 一定要明寫 x／y／width／height：只給 viewBox 的話它會撐滿整個外框，
@@ -1002,6 +1018,8 @@
       dash = '<a:prstDash val="' + (first <= 2.5 ? 'sysDot' : 'dash') + '"/>';
     }
     return '<a:ln w="' + w + '" cap="rnd">' + wordFill(c, opacity) + dash + '<a:round/>' +
+      /* 雙向箭頭是兩頭各一個；headEnd 依規格要寫在 tailEnd 前面，反了 Word 會說檔案毀損 */
+      (a['marker-start'] ? '<a:headEnd type="triangle" w="med" len="med"/>' : '') +
       (a['marker-end'] ? '<a:tailEnd type="triangle" w="med" len="med"/>' : '') + '</a:ln>';
   }
 
@@ -1893,7 +1911,7 @@
     recolor: recolor, applyPalette: applyPalette, fixDarkBackdrop: fixDarkBackdrop,
     paletteById: paletteById, resolveColors: resolveColors,
     parseViewBox: parseViewBox, textUnits: textUnits, wrapLabel: wrapLabel, shrinkToFit: shrinkToFit,
-    setSvgAttrs: setSvgAttrs, composeExportSvg: composeExportSvg, svgFile: svgFile,
+    setSvgAttrs: setSvgAttrs, scopeIds: scopeIds, composeExportSvg: composeExportSvg, svgFile: svgFile,
     buildStandaloneHtml: buildStandaloneHtml, safeFilename: safeFilename,
     crc32: crc32, zipStore: zipStore, buildDocx: buildDocx, svgToWordGroup: svgToWordGroup, wordShapesOk: wordShapesOk,
     FLOW: FLOW,
